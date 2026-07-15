@@ -1,0 +1,45 @@
+# Web Framework
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+python-multipart==0.0.19
+jinja2==3.1.5
+
+# Database
+sqlalchemy==2.0.36
+asyncpg==0.30.0
+alembic==1.14.1
+psycopg2-binary==2.9.10
+
+# Authentication & Security
+python-jose[cryptography]==3.3.0
+passlib[bcrypt]==1.7.4
+cryptography==44.0.0
+pydantic[email]==2.10.4
+pydantic-settings==2.7.1
+
+# Browser Automation
+playwright==1.49.1
+
+# OCR & Document Processing
+pytesseract==0.3.13
+Pillow==11.1.0
+PyPDF2==3.0.1
+pdfplumber==0.11.4
+
+# AI Integration
+openai==1.58.1
+anthropic==0.42.0
+
+# Alerts
+aiosmtplib==3.0.2
+python-telegram-bot==21.9
+aiohttp==3.11.11
+
+# Scheduling
+apscheduler==3.11.0
+
+# Utilities
+python-dotenv==1.0.1
+tenacity==9.0.0
+structlog==24.4.0
+httpx==0.28.1
