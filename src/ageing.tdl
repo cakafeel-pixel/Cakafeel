@@ -1,0 +1,245 @@
+;;=============================================================================
+;; Receivables / Payables Ageing
+;;-----------------------------------------------------------------------------
+;; Bill-by-bill outstanding listing, sorted by party and bill date, with the
+;; balance dropped into an ageing bucket based on the age of the bill as on
+;; the report's "to" date. Grand totals per bucket at the foot.
+;;
+;; The same form drives both sides of the ledger; the report-level variable
+;; CFLBillSide ("Receivable" / "Payable") decides which parties are pulled in.
+;;=============================================================================
+
+;;-----------------------------------------------------------------------------
+;; Variables
+;;-----------------------------------------------------------------------------
+[System: Variable]
+
+    CFLBillSide : "Receivable"
+
+
+;;-----------------------------------------------------------------------------
+;; Reports
+;;-----------------------------------------------------------------------------
+[Report: CFLAgeingBase]
+
+    Form     : CFLAgeing
+    Variable : SVFromDate, SVToDate, CFLBillSide
+    Object   : Company : ##SVCurrentCompany
+
+
+[Report: CFLAgeingRecv]
+
+    Use   : CFLAgeingBase
+    Title : "Receivables Ageing"
+    Set   : CFLBillSide : "Receivable"
+
+
+[Report: CFLAgeingPay]
+
+    Use   : CFLAgeingBase
+    Title : "Payables Ageing"
+    Set   : CFLBillSide : "Payable"
+
+
+;;-----------------------------------------------------------------------------
+;; Form
+;;-----------------------------------------------------------------------------
+[Form: CFLAgeing]
+
+    Parts  : CFLAgeTitle, CFLAgeBody, CFLAgeTotal
+    Height : 100% Screen
+    Width  : 100% Screen
+
+    Space Left   : 1
+    Space Right  : 1
+    Space Top    : 0.25
+    Space Bottom : 0.25
+
+    Button : ChangePeriod, PrintButton, ExportButton
+
+
+;;-----------------------------------------------------------------------------
+;; Parts
+;;-----------------------------------------------------------------------------
+[Part: CFLAgeTitle]
+
+    Lines : CFLAgeCaption, CFLAgeHead
+
+
+[Part: CFLAgeBody]
+
+    Lines  : CFLAgeDetail
+    Repeat : CFLAgeDetail : CFLBillColl
+    Scroll : Vertical
+
+    ;; Declared here so the foot line can pull them with $$Total.
+    Total  : CFLFAmount, CFLFB1, CFLFB2, CFLFB3, CFLFB4
+
+
+[Part: CFLAgeTotal]
+
+    Line : CFLAgeFoot
+
+
+;;-----------------------------------------------------------------------------
+;; Lines
+;;-----------------------------------------------------------------------------
+[Line: CFLAgeCaption]
+
+    Field        : Simple Field
+    Local        : Field : Simple Field : Set as : ##CFLBillSide + " Ageing  -  as on " + $$String:##SVToDate
+    Local        : Field : Simple Field : Style  : Large Bold
+    Local        : Field : Simple Field : Full Width : Yes
+    Space Bottom : 0.25
+
+
+[Line: CFLAgeHead]
+
+    Use    : CFLAgeDetail
+    Border : Thin Top Bottom
+
+    Local  : Field : Default : Type  : String
+    Local  : Field : Default : Style : Normal Bold
+    Local  : Field : Default : Align : Centre
+
+    Local  : Field : CFLFSNo      : Set as : "#"
+    Local  : Field : CFLFParty    : Set as : "Party"
+    Local  : Field : CFLFBillRef  : Set as : "Bill Ref"
+    Local  : Field : CFLFBillDate : Set as : "Bill Date"
+    Local  : Field : CFLFAge      : Set as : "Age"
+    Local  : Field : CFLFAmount   : Set as : "Outstanding"
+    Local  : Field : CFLFB1       : Set as : "0 - " + $$String:@@CFLLim1
+    Local  : Field : CFLFB2       : Set as : $$String:(@@CFLLim1 + 1) + " - " + $$String:@@CFLLim2
+    Local  : Field : CFLFB3       : Set as : $$String:(@@CFLLim2 + 1) + " - " + $$String:@@CFLLim3
+    Local  : Field : CFLFB4       : Set as : "Over " + $$String:@@CFLLim3
+
+
+[Line: CFLAgeDetail]
+
+    Fields : CFLFSNo, CFLFParty, CFLFBillRef, CFLFBillDate, CFLFAge
+    Fields : CFLFAmount, CFLFB1, CFLFB2, CFLFB3, CFLFB4
+
+
+[Line: CFLAgeFoot]
+
+    Use    : CFLAgeDetail
+    Border : Totals
+
+    Local  : Field : Default      : Style  : Normal Bold
+
+    Local  : Field : CFLFSNo      : Type   : String
+    Local  : Field : CFLFSNo      : Set as : ""
+    Local  : Field : CFLFParty    : Set as : "Grand Total"
+    Local  : Field : CFLFBillRef  : Set as : ""
+    Local  : Field : CFLFBillDate : Type   : String
+    Local  : Field : CFLFBillDate : Set as : ""
+    Local  : Field : CFLFAge      : Type   : String
+    Local  : Field : CFLFAge      : Set as : ""
+    Local  : Field : CFLFAmount   : Set as : $$Total:CFLFAmount
+    Local  : Field : CFLFB1       : Set as : $$Total:CFLFB1
+    Local  : Field : CFLFB2       : Set as : $$Total:CFLFB2
+    Local  : Field : CFLFB3       : Set as : $$Total:CFLFB3
+    Local  : Field : CFLFB4       : Set as : $$Total:CFLFB4
+
+
+;;-----------------------------------------------------------------------------
+;; Fields
+;;-----------------------------------------------------------------------------
+[Field: CFLFSNo]
+
+    Use    : Simple Field
+    Type   : Number
+    Set as : $$Line
+    Width  : 5
+    Align  : Right
+
+
+[Field: CFLFParty]
+
+    Use    : Name Field
+    Set as : $ParentLedger
+    Width  : 30
+
+
+[Field: CFLFBillRef]
+
+    Use    : Name Field
+    Set as : $Name
+    Width  : 20
+
+
+[Field: CFLFBillDate]
+
+    Use    : Short Date Field
+    Set as : $BillDate
+    Width  : 12
+    Align  : Centre
+
+
+[Field: CFLFAge]
+
+    Use    : Simple Field
+    Type   : Number
+    Set as : @@CFLAgeDays
+    Width  : 7
+    Align  : Right
+
+
+[Field: CFLFAmount]
+
+    Use    : Simple Field
+    Type   : Amount
+    Set as : $ClosingBalance
+    Width  : 16
+    Align  : Right
+
+
+[Field: CFLFB1]
+
+    Use    : CFLFAmount
+    Set as : if @@CFLAgeDays <= @@CFLLim1 then $ClosingBalance else ""
+
+
+[Field: CFLFB2]
+
+    Use    : CFLFAmount
+    Set as : if (@@CFLAgeDays > @@CFLLim1) AND (@@CFLAgeDays <= @@CFLLim2) then $ClosingBalance else ""
+
+
+[Field: CFLFB3]
+
+    Use    : CFLFAmount
+    Set as : if (@@CFLAgeDays > @@CFLLim2) AND (@@CFLAgeDays <= @@CFLLim3) then $ClosingBalance else ""
+
+
+[Field: CFLFB4]
+
+    Use    : CFLFAmount
+    Set as : if @@CFLAgeDays > @@CFLLim3 then $ClosingBalance else ""
+
+
+;;-----------------------------------------------------------------------------
+;; Collection
+;;-----------------------------------------------------------------------------
+[Collection: CFLBillColl]
+
+    Type   : Bills
+    Fetch  : Name, ParentLedger, BillDate, ClosingBalance, BillCreditPeriod
+    Filter : CFLIsOpenBill, CFLIsWantedSide
+    Sort   : Default : $ParentLedger, $BillDate
+
+
+;;-----------------------------------------------------------------------------
+;; Formulae
+;;-----------------------------------------------------------------------------
+[System: Formula]
+
+    ;; Age of the bill in days as on the report's "to" date. Date arithmetic in
+    ;; TDL yields a plain day count.
+    CFLAgeDays      : ##SVToDate - $BillDate
+
+    ;; A bill with a nil balance has been settled - drop it.
+    CFLIsOpenBill   : NOT $$IsEmpty:$ClosingBalance
+
+    ;; Keep only bills belonging to the side we are reporting on.
+    CFLIsWantedSide : if ##CFLBillSide = "Payable" then $$IsLedOfGrp:$ParentLedger:@@CFLCreditorGroup else $$IsLedOfGrp:$ParentLedger:@@CFLDebtorGroup

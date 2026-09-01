@@ -1,0 +1,48 @@
+;;=============================================================================
+;; Cakafeel Tally Tools  -  main loader
+;;-----------------------------------------------------------------------------
+;; Target      : TallyPrime (also loads in Tally.ERP 9 Rel 6.x)
+;; Purpose     : Adds a "Cakafeel Tools" menu to the Gateway of Tally holding
+;;               the reports defined in the sibling .tdl files.
+;;
+;; Load this ONE file - it pulls in the rest via #Include.
+;;=============================================================================
+
+;;-----------------------------------------------------------------------------
+;; Sub-modules
+;;-----------------------------------------------------------------------------
+#Include : "ageing.tdl"
+#Include : "party-health.tdl"
+
+
+;;-----------------------------------------------------------------------------
+;; Gateway of Tally hook
+;;-----------------------------------------------------------------------------
+[#Menu: Gateway of Tally]
+
+    Add : Key Item : Before : @@locQuit : "Cakafeel Tools" : C : Menu : CFLMainMenu
+
+
+[Menu: CFLMainMenu]
+
+    Title : "Cakafeel Tools"
+
+    Add : Key Item : "Receivables Ageing"        : R : Display : CFLAgeingRecv
+    Add : Key Item : "Payables Ageing"           : P : Display : CFLAgeingPay
+    Add : Key Item : "Party Master Health Check" : M : Display : CFLPartyHealth
+
+
+;;-----------------------------------------------------------------------------
+;; Shared configuration - change these if your chart of accounts uses
+;; different reserved-group names, or if you want different ageing buckets.
+;;-----------------------------------------------------------------------------
+[System: Formula]
+
+    CFLDebtorGroup   : "Sundry Debtors"
+    CFLCreditorGroup : "Sundry Creditors"
+
+    ;; Upper bound (in days) of each ageing bucket. The last bucket is
+    ;; everything older than CFLLim3.
+    CFLLim1 : 30
+    CFLLim2 : 60
+    CFLLim3 : 90

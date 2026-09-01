@@ -1,0 +1,202 @@
+;;=============================================================================
+;; Party Master Health Check
+;;-----------------------------------------------------------------------------
+;; Lists every Sundry Debtor / Sundry Creditor whose master is missing
+;; something you will eventually need - GSTIN, state, PAN, or any way of
+;; contacting them. Only parties with at least one gap are listed, so an
+;; empty report means the masters are clean.
+;;
+;; Typical use: run it before filing, or before a bulk payment/collection run,
+;; and fix the flagged masters from Accounts Info / Alter.
+;;=============================================================================
+
+;;-----------------------------------------------------------------------------
+;; Report
+;;-----------------------------------------------------------------------------
+[Report: CFLPartyHealth]
+
+    Form   : CFLPartyHealth
+    Title  : "Party Master Health Check"
+    Object : Company : ##SVCurrentCompany
+
+
+[Form: CFLPartyHealth]
+
+    Parts  : CFLPHTitle, CFLPHBody, CFLPHTotal
+    Height : 100% Screen
+    Width  : 100% Screen
+
+    Space Left   : 1
+    Space Right  : 1
+    Space Top    : 0.25
+    Space Bottom : 0.25
+
+    Button : PrintButton, ExportButton
+
+
+;;-----------------------------------------------------------------------------
+;; Parts
+;;-----------------------------------------------------------------------------
+[Part: CFLPHTitle]
+
+    Lines : CFLPHCaption, CFLPHHead
+
+
+[Part: CFLPHBody]
+
+    Lines  : CFLPHDetail
+    Repeat : CFLPHDetail : CFLPartyColl
+    Scroll : Vertical
+
+
+[Part: CFLPHTotal]
+
+    Line : CFLPHFoot
+
+
+;;-----------------------------------------------------------------------------
+;; Lines
+;;-----------------------------------------------------------------------------
+[Line: CFLPHCaption]
+
+    Field        : Simple Field
+    Local        : Field : Simple Field : Set as : "Party Master Health Check  -  parties with incomplete masters"
+    Local        : Field : Simple Field : Style  : Large Bold
+    Local        : Field : Simple Field : Full Width : Yes
+    Space Bottom : 0.25
+
+
+[Line: CFLPHHead]
+
+    Use    : CFLPHDetail
+    Border : Thin Top Bottom
+
+    Local  : Field : Default : Type  : String
+    Local  : Field : Default : Style : Normal Bold
+    Local  : Field : Default : Align : Centre
+
+    Local  : Field : CFLPHSNo     : Set as : "#"
+    Local  : Field : CFLPHName    : Set as : "Party"
+    Local  : Field : CFLPHGroup   : Set as : "Under"
+    Local  : Field : CFLPHRegType : Set as : "GST Reg. Type"
+    Local  : Field : CFLPHGSTIN   : Set as : "GSTIN / UIN"
+    Local  : Field : CFLPHState   : Set as : "State"
+    Local  : Field : CFLPHBal     : Set as : "Closing Balance"
+    Local  : Field : CFLPHIssues  : Set as : "Missing"
+
+
+[Line: CFLPHDetail]
+
+    Fields : CFLPHSNo, CFLPHName, CFLPHGroup, CFLPHRegType
+    Fields : CFLPHGSTIN, CFLPHState, CFLPHBal, CFLPHIssues
+
+
+[Line: CFLPHFoot]
+
+    Use    : CFLPHDetail
+    Border : Totals
+
+    Local  : Field : Default      : Type   : String
+    Local  : Field : Default      : Style  : Normal Bold
+    Local  : Field : Default      : Set as : ""
+
+    Local  : Field : CFLPHName    : Set as : "Parties needing attention"
+    Local  : Field : CFLPHIssues  : Set as : $$String:$$NumItems:CFLPartyColl
+
+
+;;-----------------------------------------------------------------------------
+;; Fields
+;;-----------------------------------------------------------------------------
+[Field: CFLPHSNo]
+
+    Use    : Simple Field
+    Type   : Number
+    Set as : $$Line
+    Width  : 5
+    Align  : Right
+
+
+[Field: CFLPHName]
+
+    Use    : Name Field
+    Set as : $Name
+    Width  : 30
+
+
+[Field: CFLPHGroup]
+
+    Use    : Name Field
+    Set as : $Parent
+    Width  : 18
+
+
+[Field: CFLPHRegType]
+
+    Use    : Name Field
+    Set as : $GSTRegistrationType
+    Width  : 14
+
+
+[Field: CFLPHGSTIN]
+
+    Use    : Name Field
+    Set as : $PartyGSTIN
+    Width  : 18
+
+
+[Field: CFLPHState]
+
+    Use    : Name Field
+    Set as : $LedStateName
+    Width  : 18
+
+
+[Field: CFLPHBal]
+
+    Use    : Simple Field
+    Type   : Amount
+    Set as : $ClosingBalance
+    Width  : 16
+    Align  : Right
+
+
+[Field: CFLPHIssues]
+
+    Use    : Name Field
+    Set as : @@CFLPHGaps
+    Width  : 34
+
+
+;;-----------------------------------------------------------------------------
+;; Collection
+;;-----------------------------------------------------------------------------
+[Collection: CFLPartyColl]
+
+    Type   : Ledgers
+    Fetch  : Name, Parent, ClosingBalance, PartyGSTIN, GSTRegistrationType
+    Fetch  : LedStateName, IncomeTaxNumber, LedgerPhone, Email
+    Filter : CFLPHIsParty, CFLPHHasGap
+    Sort   : Default : $Parent, $Name
+
+
+;;-----------------------------------------------------------------------------
+;; Formulae
+;;-----------------------------------------------------------------------------
+[System: Formula]
+
+    ;; Debtors and creditors only - everything else is out of scope here.
+    CFLPHIsParty   : $$IsLedOfGrp:$Name:@@CFLDebtorGroup OR $$IsLedOfGrp:$Name:@@CFLCreditorGroup
+
+    ;; A GSTIN is only expected from parties that actually hold one.
+    CFLPHNeedsGST  : ($GSTRegistrationType = "Regular") OR ($GSTRegistrationType = "Composition")
+
+    ;; Comma-separated list of what the master is missing, with a trailing
+    ;; ", " that CFLPHGaps trims off before display.
+    CFLPHGapList   : (if @@CFLPHNeedsGST AND $$IsEmpty:$PartyGSTIN then "GSTIN, " else "") + +
+                     (if $$IsEmpty:$LedStateName then "State, " else "") + +
+                     (if $$IsEmpty:$IncomeTaxNumber then "PAN, " else "") + +
+                     (if $$IsEmpty:$LedgerPhone AND $$IsEmpty:$Email then "Contact, " else "")
+
+    CFLPHGaps      : if @@CFLPHHasGap then $$StringPart:@@CFLPHGapList:0:($$StringLength:@@CFLPHGapList - 2) else ""
+
+    CFLPHHasGap    : NOT $$IsEmpty:@@CFLPHGapList
